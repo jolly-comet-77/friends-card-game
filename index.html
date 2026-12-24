@@ -85,6 +85,16 @@
            background:rgba(0,0,0,.85); color:#fff; padding:10px 16px; border-radius:20px;
            font-size:14px; display:none; max-width:90vw; text-align:center; }
   .grant-quick button { padding:8px 6px; }
+  /* 筹码加扣 + 记录面板 */
+  .chip-row { display:flex; gap:5px; align-items:center; margin-top:6px; }
+  .chip-row .who { flex:1.2; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chip-row button { flex:1; padding:7px 2px; font-size:12px; }
+  .rec-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .rec-table th, .rec-table td { padding:6px 4px; text-align:right; border-bottom:1px solid rgba(255,255,255,.15); }
+  .rec-table th:first-child, .rec-table td:first-child { text-align:left; }
+  .pos { color:#4ade80; font-weight:700; } .neg { color:#f87171; font-weight:700; }
+  #ledger-list { max-height:190px; overflow-y:auto; font-size:13px; line-height:1.65;
+                 background:rgba(0,0,0,.25); border-radius:10px; padding:8px; margin-top:8px; }
 </style>
 </head>
 <body>
@@ -166,18 +176,23 @@
         <button id="btn-start">▶ 开始一局</button>
       </div>
       <hr style="border-color:rgba(255,255,255,.2)">
-      <b>💰 发筹码</b>
-      <div class="row" style="margin-top:8px">
+      <b>💰 加/扣筹码</b>
+      <div id="chip-players"></div>
+      <div class="row" style="margin-top:10px">
         <select id="sel-grant-target"></select>
         <input id="inp-grant-amount" type="number" min="1" placeholder="自定义金额">
-        <button id="btn-grant" class="secondary" style="flex:none">发放</button>
+        <button id="btn-grant" class="secondary" style="flex:none">＋发放</button>
+        <button id="btn-deduct" class="danger" style="flex:none">－扣除</button>
       </div>
-      <div class="row grant-quick" style="margin-top:8px">
-        <button data-grant="100">+100</button>
-        <button data-grant="500">+500</button>
-        <button data-grant="1000">+1000</button>
+      <p class="small">每人一行快捷加/扣（真人和人机都行），也能选「所有人」或某个人填自定义金额。扣除最多扣到 0，不会负数。牌局中也能加/扣，但只能动手里的筹码，已经下进底池的注不动；被扣到 0 的本局照常结算，下一局自动坐出。所有加扣记录在下方筹码记录里，全桌可见。</p>
+      <hr style="border-color:rgba(255,255,255,.2)">
+      <b>🤖 人机</b>
+      <div class="row" style="margin-top:8px">
+        <button id="btn-add-bot" class="secondary">🤖 添加人机</button>
+        <span class="small" id="bot-count"></span>
       </div>
-      <p class="small">选「所有人」一次发给全桌；选某个玩家单独发（也能给自己发）。发放记录全桌可见。</p>
+      <div id="bot-list" style="margin-top:8px"></div>
+      <p class="small">人机进桌也是 0 筹码，记得给它发筹码（「所有人」包含人机）。真人+人机最多 6 个；牌局中移除人机，它本局弃牌、下一局不在桌上。</p>
     </div>
 
     <!-- 聊天 -->
@@ -191,10 +206,21 @@
       </div>
     </div>
 
-    <!-- 日志/战绩 -->
+    <!-- 筹码记录（全桌可见） -->
     <div class="card-panel">
-      <b>📜 牌局日志 / 战绩</b>
-      <div id="stats" class="small" style="margin:6px 0"></div>
+      <div class="row">
+        <b style="flex:1">📊 筹码记录</b>
+        <button id="btn-copy-records" class="secondary" style="flex:none;padding:8px 12px">📋 复制战绩</button>
+        <button id="btn-clear-records" class="danger hidden" style="flex:none;padding:8px 12px">清空记录</button>
+      </div>
+      <p class="small" style="margin:6px 0">按净输赢排序。净输赢 = 当前筹码 − 累计发放 + 累计扣除（纯打牌输赢，不含房主加扣）。</p>
+      <div id="records-table"></div>
+      <div id="ledger-list"></div>
+    </div>
+
+    <!-- 日志 -->
+    <div class="card-panel">
+      <b>📜 牌局日志</b>
       <div id="log-list"></div>
     </div>
   </section>
@@ -211,6 +237,8 @@
     <p><b>搓牌</b>：按住自己的牌往上拖慢慢翻开，松手没搓过一半会弹回；也可以点「直接亮牌」。别人只能看到牌背。</p>
     <p><b>语音</b>：点「加入语音」后默认闭麦，点红色按钮开麦、再点闭麦。建议戴耳机防回声。</p>
     <p><b>超时</b>：每步 30 秒，超时自动弃牌/不抢/最小下注/亮牌。房主离开房间结束。</p>
+    <p><b>人机</b>：房主可添加人机陪玩测试，人机进桌 0 筹码、由房主发筹码，只看自己的牌打，不参与语音。</p>
+    <p><b>加/扣筹码与记录</b>：房主可随时给任何人（含人机）加或扣筹码，扣最多到 0；牌局中只能动手里的筹码，底池里的注不动。筹码记录面板全桌可见，净输赢＝当前筹码−累计发放+累计扣除，可复制战绩发群里对账。</p>
     <button id="btn-close-rules" style="width:100%">知道了</button>
   </div>
 </div>
@@ -378,6 +406,107 @@ function nnSettle(bankerId, bidMult, entries) {
   }
   return { deltas, lines };
 }
+/* ---------- 人机决策（纯函数，只接收自己手牌 + 公开信息，绝不看别人牌） ----------
+   input 里没有、也不需要任何对手手牌字段；opponents 只含公开信息
+   （id/是否看牌/是否弃牌/是否全下）。rng 可注入以便测试。 */
+function botZjhStrength(cards) {
+  const ev = zjhEvaluate(cards);
+  if (ev.is235 && !ev.flush) return 68;          // 235 有吃豹子的念想，中等偏上
+  if (ev.type === 6) return 100;                 // 豹子
+  if (ev.type === 5) return 93;                  // 同花顺
+  if (ev.type === 4) return 78 + ev.tie[0] / 2; // 金花 85 左右
+  if (ev.type === 3) return 66 + ev.tie[0] / 2; // 顺子 70 左右
+  if (ev.type === 2) return 42 + ev.tie[0] * 1.6; // 对子：小对子~47，大对子~64
+  return ev.tie[0] * 2.4 + ev.tie[1] * 0.4;      // 单张：A高~38，小单张~15
+}
+function botZjhDecision(input, rng) {
+  rng = rng || Math.random;
+  const { cards, seen, currentBet, round, aliveCount, pot, chips, ante,
+          opponents, personality } = input;
+  const agg = (personality && personality.aggression) || 0.5;   // 0保守 1激进
+  const blindRounds = (personality && personality.blindRounds) || 0;
+  // 没看牌：先闷跟几圈（此时决策与自己牌面无关，像真人闷牌），注涨太高就看牌
+  if (!seen) {
+    if (round <= blindRounds && currentBet <= ante * 2 && chips > currentBet)
+      return { kind: 'call' };
+    return { kind: 'look' };
+  }
+  const strength = botZjhStrength(cards) + (agg - 0.5) * 8;
+  const callCost = 2 * currentBet;               // 已看牌，跟注翻倍
+  const tiers = [10, 20, 50, 100, 200].filter(t => t > currentBet);
+  const raiseTo = tiers.length ? tiers[Math.min(tiers.length - 1,
+                      Math.floor(rng() * Math.min(2, tiers.length)))] : null;
+  const canRaise = raiseTo != null && chips > 2 * raiseTo;
+  const targets = (opponents || []).filter(o => !o.folded && !o.allIn);
+  const canCompare = targets.length > 0 && chips >= callCost * 2;
+  const compare = () => ({ kind: 'compare',
+    target: targets[Math.floor(rng() * targets.length)].id });
+  const r = rng();
+  if (chips <= callCost) {                       // 筹码不够正常跟注：强牌全下，弱牌弃
+    return strength >= 62 ? { kind: 'call' } : { kind: 'fold' };
+  }
+  if (strength >= 80) {                          // 金花以上：跟/加/比
+    if (aliveCount === 2 && round >= 4 && canCompare && r < 0.45) return compare();
+    if (canRaise && r < 0.35 + agg * 0.3) return { kind: 'raise', to: raiseTo };
+    return { kind: 'call' };
+  }
+  if (strength >= 62) {                          // 顺子/大对子：多跟，偶尔加注或比牌
+    if (aliveCount === 2 && round >= 5 && canCompare && r < 0.3) return compare();
+    if (canRaise && r < 0.12 + agg * 0.15) return { kind: 'raise', to: raiseTo };
+    if (r < 0.92) return { kind: 'call' };
+    return { kind: 'fold' };
+  }
+  if (strength >= 45) {                          // 小对子/中单张：跟一两圈，注大圈多就撤
+    const cheap = callCost <= Math.max(ante * 2, pot * 0.25);
+    if (round <= 2 && r < 0.8) return { kind: 'call' };
+    if (cheap && round <= 4 && r < 0.55) return { kind: 'call' };
+    if (r < 0.1 + agg * 0.1) return { kind: 'call' };   // 偶尔硬撑
+    return { kind: 'fold' };
+  }
+  // 小单张：多半弃牌，早期偶尔诈唬跟/加
+  if (round === 1 && r < 0.1 + agg * 0.12)
+    return (canRaise && rng() < 0.4) ? { kind: 'raise', to: raiseTo } : { kind: 'call' };
+  return { kind: 'fold' };
+}
+function botNnBid(rng) {
+  // 抢庄时还没看牌（和真人一样），纯按性格随机：偶尔不抢
+  rng = rng || Math.random;
+  const r = rng();
+  if (r < 0.25) return 0;
+  if (r < 0.55) return 1;
+  if (r < 0.8) return 2;
+  if (r < 0.92) return 3;
+  return 4;
+}
+function botNnBet(chips, rng) {
+  rng = rng || Math.random;
+  if (chips < 10) return Math.max(1, chips);     // 不够最小注就全下
+  const options = [10, 20, 50, 100].filter(a => a <= chips);
+  const weights = options.map(a => a === 10 ? 4 : a === 20 ? 4 : a === 50 ? 2 : 1);
+  let x = rng() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < options.length; i++) {
+    x -= weights[i];
+    if (x <= 0) return options[i];
+  }
+  return options[0];
+}
+function botPhrase(actionKind, rng) {
+  // 低频快捷短语，多数时候返回 null 不说话
+  rng = rng || Math.random;
+  if (rng() > 0.16) return null;
+  const pool = {
+    call: ['跟了', '跟到底！', '我跟'],
+    raise: ['加注！', '这把稳了', '来大的'],
+    fold: ['这把让了', '牌太小，撤了', '你们玩'],
+    compare: ['比一下！', '开你'],
+    look: ['看看牌…'],
+    bid: ['抢庄！', '我来坐庄'],
+    bet: ['下注了', '跟庄家拼了'],
+    show: ['亮牌！', '看看牛几'],
+  }[actionKind];
+  if (!pool) return null;
+  return pool[Math.floor(rng() * pool.length)];
+}
 /* ================= ENGINE_END ================= */
 </script>
 
@@ -397,6 +526,8 @@ let lastHandId = null;
 
 /* 房主权威状态（只有房主浏览器里有完整牌） */
 let H = null;
+let botSeq = 0;
+let BOT_DELAY = [800, 1500];   // 人机行动延迟 ms（测试时可调小）
 function newHostState() {
   return {
     players: [],        // {id,name,chips,granted,wins,connected}
@@ -404,6 +535,7 @@ function newHostState() {
     phase: 'lobby',     // lobby | playing | done
     handId: 0, game: null,
     log: [], bubbles: {}, voice: {}, // voice: pid -> {muted}
+    ledger: [],         // 筹码流水：发放/扣除/每局结算/清空
     deadline: 0,
   };
 }
@@ -445,9 +577,11 @@ function buildView(forId) {
   return {
     roomCode, hostId: myId, gameType: H.gameType, ante: H.ante,
     phase: H.phase, handId: H.handId, deadline: H.deadline,
-    players: H.players.map(p => ({ ...p,
-      inVoice: !!H.voice[p.id], muted: H.voice[p.id] ? H.voice[p.id].muted : true })),
+    players: H.players.map(p => { const { personality, ...rest } = p;
+      return { ...rest, inVoice: !!H.voice[p.id],
+               muted: H.voice[p.id] ? H.voice[p.id].muted : true }; }),
     game: publicGame(forId), log: H.log.slice(-60), bubbles: H.bubbles,
+    ledger: (H.ledger || []).slice(-100),
   };
 }
 function broadcast() {
@@ -456,6 +590,7 @@ function broadcast() {
   for (const [pid, conn] of guestConns) {
     if (conn.open) conn.send({ t: 'state', state: buildView(pid) });
   }
+  scheduleBots();
 }
 function sendTo(pid, msg) {
   if (pid === myId) { handleHostMessage(msg); return; }
@@ -473,6 +608,7 @@ function eligiblePlayers() {
 }
 function hostStartHand() {
   if (H.phase === 'playing') return toast('本局还没打完');
+  cleanupRemovedBots();
   const elig = eligiblePlayers();
   const sitOut = H.players.filter(p => p.connected && !elig.includes(p));
   if (elig.length < 2) {
@@ -481,6 +617,7 @@ function hostStartHand() {
   }
   if (sitOut.length) hlog('💤 筹码不足坐出：' + sitOut.map(p => p.name).join('、'));
   H.handId++; H.phase = 'playing';
+  elig.forEach(p => p.hands = (p.hands || 0) + 1);
   const deck = shuffle(makeDeck());
   const order = elig.map(p => p.id);
   const entries = {};
@@ -513,11 +650,16 @@ function setDeadline() { H.deadline = Date.now() + TURN_SECONDS * 1000; }
 function zjhAlive(g) { return g.order.filter(pid => !g.entries[pid].folded); }
 function zjhFinish(winnerId, reason) {
   const g = H.game, w = hPlayer(winnerId);
+  const deltas = {};
+  for (const pid of g.order)
+    deltas[pid] = (pid === winnerId ? g.pot : 0) - (g.entries[pid].betTotal || 0);
+  recordSettle('炸金花', deltas);
   w.chips += g.pot; w.wins++;
   H.phase = 'done'; H.deadline = 0;
   const ev = zjhEvaluate(g.entries[winnerId].cards);
   hlog('🏆 ' + w.name + ' 赢得底池 ' + g.pot + '（' + reason + '）' +
        (reason === '开牌' ? '，牌型 ' + ev.typeName : ''));
+  cleanupRemovedBots();
   broadcast();
 }
 function zjhShowdown() {
@@ -623,6 +765,7 @@ function nnFinish() {
   const entries = g.order.map(pid => ({ id: pid, chips: hPlayer(pid).chips,
     bet: g.entries[pid].bet || 0, cards: g.entries[pid].cards }));
   const { deltas, lines } = nnSettle(g.bankerId, g.bidMult, entries);
+  recordSettle('斗牛牛', deltas);
   for (const pid of g.order) {
     hPlayer(pid).chips += deltas[pid];
     if (deltas[pid] > 0) hPlayer(pid).wins++;
@@ -634,6 +777,7 @@ function nnFinish() {
     const p = hPlayer(m); return p ? p.name : m;
   })));
   H.phase = 'done'; H.deadline = 0;
+  cleanupRemovedBots();
   broadcast();
 }
 function nnAction(pid, a) {
@@ -679,16 +823,199 @@ function hostHandle(pid, msg) {
     broadcast();
   }
 }
-function hostGrant(targetId, amount) {
-  amount = Math.floor(Number(amount));
-  if (!amount || amount <= 0) return toast('金额不对');
+function netOf(p) {
+  // 净输赢 = 当前筹码 − 累计发放 + 累计扣除（纯打牌输赢）
+  return p.chips - (p.granted || 0) + (p.deducted || 0);
+}
+function pushLedger(entry) {
+  entry.ts = Date.now();
+  H.ledger.push(entry);
+  if (H.ledger.length > 200) H.ledger = H.ledger.slice(-200);
+}
+function recordSettle(gameName, deltas) {
+  pushLedger({ kind: 'settle', handId: H.handId, game: gameName,
+    details: Object.keys(deltas).map(pid => ({
+      id: pid, name: hPlayer(pid) ? hPlayer(pid).name : pid, delta: deltas[pid] })) });
+}
+function hostAdjustChips(targetId, delta) {
+  // delta 正=发放，负=扣除；牌局中也能调，但只动手里的筹码，不动底池
+  if (!isHost || !H) return false;
+  delta = Math.floor(Number(delta));
+  if (!delta) { toast('金额不对'); return false; }
   const targets = targetId === 'ALL' ? H.players.filter(p => p.connected)
                                      : [hPlayer(targetId)].filter(Boolean);
-  if (!targets.length) return toast('先选玩家');
-  for (const p of targets) { p.chips += amount; p.granted += amount; }
-  hlog('💰 房主给 ' + (targetId === 'ALL' ? '所有人' : targets[0].name) +
-       ' 发了 ' + amount + ' 筹码');
+  if (!targets.length) { toast('先选玩家'); return false; }
+  const details = [];
+  for (const p of targets) {
+    p.deducted = p.deducted || 0;
+    let actual;
+    if (delta > 0) {
+      actual = delta;
+      p.chips += actual; p.granted += actual;
+    } else {
+      actual = Math.min(-delta, p.chips);   // 最多扣到 0，不为负
+      p.chips -= actual; p.deducted += actual;
+    }
+    details.push({ id: p.id, name: p.name, actual,
+                   requested: Math.abs(delta), chipsAfter: p.chips });
+  }
+  const kind = delta > 0 ? 'grant' : 'deduct';
+  pushLedger({ kind, targetId, amount: Math.abs(delta), details });
+  const who = targetId === 'ALL' ? '所有人' : targets[0].name;
+  if (delta > 0) {
+    hlog('💰 房主给 ' + who + ' 发了 ' + delta + ' 筹码' +
+         (targetId === 'ALL' ? '（每人 ' + delta + '）' : ''));
+  } else {
+    const capped = details.filter(d => d.actual < d.requested);
+    hlog('💸 房主扣了 ' + who + ' ' + (-delta) + ' 筹码' +
+         (targetId === 'ALL' ? '（每人最多扣 ' + (-delta) + '）' : '') +
+         (capped.length ? '；实际扣除：' +
+           capped.map(d => d.name + ' 只扣到 ' + d.actual + '（扣到 0 为止）').join('、') : ''));
+  }
   broadcast();
+  return true;
+}
+function hostGrant(targetId, amount) { return hostAdjustChips(targetId, Math.abs(Number(amount))); }
+function hostDeduct(targetId, amount) { return hostAdjustChips(targetId, -Math.abs(Number(amount))); }
+function hostClearRecords() {
+  if (!isHost || !H) return false;
+  if (H.phase === 'playing') { toast('牌局进行中不能清空记录，打完这局再清'); return false; }
+  for (const p of H.players) {
+    p.granted = p.chips;      // 以当前筹码为新起点，净输赢归零
+    p.deducted = 0; p.wins = 0; p.hands = 0;
+  }
+  H.ledger = [];
+  pushLedger({ kind: 'clear' });
+  hlog('🧹 房主清空了筹码记录，以当前筹码为新起点重新记');
+  broadcast();
+  return true;
+}
+/* ================= 房主：人机 ================= */
+const BOT_NAMES = ['阿强', '小美', '老李', '大壮', '阿珍', '小胖'];
+function hostAddBot() {
+  if (!isHost || !H) return;
+  const seated = H.players.filter(p => p.connected).length;
+  if (seated >= 6) return toast('桌上已经 6 个人了（真人+人机），加不了人机');
+  const used = new Set(H.players.filter(p => p.isBot).map(p => p.name));
+  const base = BOT_NAMES.find(n => !used.has('人机·' + n)) || ('选手' + (botSeq + 1));
+  const bot = {
+    id: 'bot-' + (++botSeq) + '-' + Date.now().toString(36),
+    name: '人机·' + base, chips: 0, granted: 0, deducted: 0, wins: 0, hands: 0,
+    connected: true, isBot: true,
+    personality: { aggression: 0.25 + Math.random() * 0.6,
+                   blindRounds: Math.floor(Math.random() * 3) }, // 闷 0-2 圈
+    lastPhraseAt: 0,
+  };
+  H.players.push(bot);
+  hlog('🤖 ' + bot.name + ' 进桌了（0 筹码，记得发筹码）');
+  toast(bot.name + ' 已添加，0 筹码，记得给它发筹码');
+  broadcast();
+}
+function hostRemoveBot(pid) {
+  if (!isHost || !H) return;
+  const p = hPlayer(pid);
+  if (!p || !p.isBot) return;
+  clearBotTimer(pid);
+  const g = H.game;
+  if (H.phase === 'playing' && g && g.entries[pid] && p.connected) {
+    // 牌局中移除：本局弃牌/默认操作，下一局不在桌上
+    p.connected = false; p.botRemoved = true;
+    hlog('🤖 房主移除了 ' + p.name + '（本局弃牌，下一局不在桌上）');
+    playerExitHand(pid);
+    broadcast();
+  } else {
+    H.players = H.players.filter(x => x.id !== pid);
+    hlog('🤖 房主移除了 ' + p.name);
+    broadcast();
+  }
+}
+function cleanupRemovedBots() {
+  if (H) H.players = H.players.filter(p => !p.botRemoved);
+}
+const botTimers = new Map();   // pid -> {sig, timer}
+function clearBotTimer(pid) {
+  const t = botTimers.get(pid);
+  if (t) { clearTimeout(t.timer); botTimers.delete(pid); }
+}
+function botsNeedingAction() {
+  if (!isHost || !H || H.phase !== 'playing' || !H.game) return [];
+  const g = H.game, out = [];
+  for (const p of H.players) {
+    if (!p.isBot || !p.connected) continue;
+    const e = g.entries[p.id];
+    if (!e) continue;
+    if (g.type === 'zjh') {
+      if (g.turnId === p.id && !e.folded && !e.allIn) out.push(p.id);
+    } else if (g.phase === 'bid' && e.bid == null) out.push(p.id);
+    else if (g.phase === 'bet' && p.id !== g.bankerId && e.bet == null) out.push(p.id);
+    else if (g.phase === 'show' && !e.shown) out.push(p.id);
+  }
+  return out;
+}
+function botStateSig() {
+  const g = H.game;
+  if (!g) return 'none';
+  const parts = [H.handId, H.phase, g.type, g.phase, g.turnId, g.round, g.currentBet];
+  for (const pid of g.order) {
+    const e = g.entries[pid];
+    parts.push(pid, e.folded ? 1 : 0, e.seen ? 1 : 0, e.allIn ? 1 : 0,
+               e.bid, e.bet, e.shown ? 1 : 0);
+  }
+  return parts.join('|');
+}
+function scheduleBots() {
+  if (!isHost || !H) return;
+  const need = botsNeedingAction();
+  for (const pid of [...botTimers.keys()])
+    if (!need.includes(pid)) clearBotTimer(pid);
+  if (!need.length) return;
+  const sig = botStateSig();
+  for (const pid of need) {
+    const cur = botTimers.get(pid);
+    if (cur && cur.sig === sig) continue;      // 同一局面已排队，不重置延迟
+    clearBotTimer(pid);
+    const delay = BOT_DELAY[0] + Math.random() * (BOT_DELAY[1] - BOT_DELAY[0]);
+    const timer = setTimeout(() => { botTimers.delete(pid); botAct(pid); }, delay);
+    botTimers.set(pid, { sig, timer });
+  }
+}
+function botMaybePhrase(p, actionKind) {
+  if (Date.now() - (p.lastPhraseAt || 0) < 20000) return;  // 20 秒内最多一句
+  const text = botPhrase(actionKind);
+  if (!text) return;
+  p.lastPhraseAt = Date.now();
+  hostHandle(p.id, { t: 'chat', text });
+}
+function botAct(pid) {
+  if (!isHost || !H || H.phase !== 'playing' || !H.game) return;
+  const p = hPlayer(pid);
+  if (!p || !p.isBot || !p.connected) return;
+  const g = H.game, e = g.entries[pid];
+  if (!e) return;
+  if (g.type === 'zjh') {
+    if (g.turnId !== pid || e.folded || e.allIn) return;
+    // 决策只拿到自己手牌 + 公开信息（对手只有 id/看牌/弃牌/全下状态）
+    const action = botZjhDecision({
+      cards: e.cards, seen: e.seen, currentBet: g.currentBet, round: g.round,
+      aliveCount: zjhAlive(g).length, pot: g.pot, chips: p.chips, ante: g.ante,
+      opponents: g.order.filter(x => x !== pid).map(x => ({
+        id: x, seen: !!g.entries[x].seen, folded: !!g.entries[x].folded,
+        allIn: !!g.entries[x].allIn })),
+      personality: p.personality,
+    });
+    zjhAction(pid, action);
+    if (action.kind !== 'look') botMaybePhrase(p, action.kind);
+  } else if (g.phase === 'bid' && e.bid == null) {
+    const mult = botNnBid();
+    nnAction(pid, { kind: 'bid', mult });
+    if (mult > 0) botMaybePhrase(p, 'bid');
+  } else if (g.phase === 'bet' && pid !== g.bankerId && e.bet == null) {
+    nnAction(pid, { kind: 'bet', amount: botNnBet(p.chips) });
+    botMaybePhrase(p, 'bet');
+  } else if (g.phase === 'show' && !e.shown) {
+    nnAction(pid, { kind: 'show' });
+    botMaybePhrase(p, 'show');
+  }
 }
 function hostPlayerLeft(pid) {
   const p = hPlayer(pid);
@@ -696,6 +1023,10 @@ function hostPlayerLeft(pid) {
   p.connected = false;
   delete H.voice[pid];
   hlog('🚪 ' + p.name + ' 离开了');
+  playerExitHand(pid);
+}
+function playerExitHand(pid) {
+  const p = hPlayer(pid);
   const g = H.game;
   if (H.phase === 'playing' && g && g.entries[pid]) {
     if (g.type === 'zjh' && !g.entries[pid].folded) {
@@ -754,7 +1085,7 @@ function enterRoomUI() {
   $('room-label').textContent = '房间 ' + roomCode;
   $('host-panel').classList.toggle('hidden', !isHost);
   $('room-hint').textContent = isHost
-    ? '把邀请链接发给朋友，他们点开输昵称就能进。进房都是 0 筹码，记得先发筹码再开局。'
+    ? '把邀请链接发给朋友，他们点开输昵称就能进。进房都是 0 筹码，记得先发筹码再开局。也可以在房主面板添加人机，先自己测试。'
     : '筹码由房主发放，等房主发筹码和开局。';
 }
 function createRoom(attempt) {
@@ -765,7 +1096,7 @@ function createRoom(attempt) {
   peer.on('open', id => {
     isHost = true; myId = id;
     H = newHostState();
-    H.players.push({ id: myId, name: myName, chips: 0, granted: 0, wins: 0, connected: true });
+    H.players.push({ id: myId, name: myName, chips: 0, granted: 0, deducted: 0, wins: 0, hands: 0, connected: true });
     hlog('👑 ' + myName + ' 创建了房间 ' + roomCode);
     enterRoomUI(); broadcast();
   });
@@ -778,7 +1109,7 @@ function createRoom(attempt) {
         }
         guestConns.set(conn.peer, conn);
         H.players.push({ id: conn.peer, name: String(msg.name || '朋友').slice(0, 8),
-                         chips: 0, granted: 0, wins: 0, connected: true });
+                         chips: 0, granted: 0, deducted: 0, wins: 0, hands: 0, connected: true });
         hlog('👋 ' + msg.name + ' 进房了（0 筹码）');
         conn.send({ t: 'chatHistory', msgs: chatMsgs.slice(-30) });
         broadcast();
@@ -932,12 +1263,14 @@ function render() {
     const e = g && g.entries[p.id];
     let badges = '';
     if (p.id === view.hostId) badges += '<span class="badge host">房主</span>';
+    if (p.isBot) badges += '<span class="badge">🤖人机</span>';
+    if (p.botRemoved) badges += '<span class="badge">已移除</span>';
     if (g && g.bankerId === p.id) badges += '<span class="badge banker">庄家</span>';
     if (e && e.folded) badges += '<span class="badge">已弃牌</span>';
     if (e && e.allIn) badges += '<span class="badge">全下</span>';
     if (e && g.type === 'zjh' && e.seen && !e.folded) badges += '<span class="badge">已看牌</span>';
-    if (!p.connected) badges += '<span class="badge">离线</span>';
-    if (p.inVoice) badges += p.muted ? '<span class="badge muted">🔇闭麦</span>'
+    if (!p.connected && !p.botRemoved) badges += '<span class="badge">离线</span>';
+    if (p.inVoice && !p.isBot) badges += p.muted ? '<span class="badge muted">🔇闭麦</span>'
                                      : '<span class="badge voice">🎙开麦</span>';
     let cards = '';
     if (e) {
@@ -948,7 +1281,7 @@ function render() {
       ? '<div class="bubble">' + esc(view.bubbles[p.id].text) + '</div>' : '';
     return '<div class="seat' + (g && g.turnId === p.id ? ' turn' : '') +
       (p.connected ? '' : ' offline') + '">' + bubble +
-      '<div class="avatar">' + esc(p.name.slice(0, 1)) + '</div>' +
+      '<div class="avatar">' + (p.isBot ? '🤖' : esc(p.name.slice(0, 1))) + '</div>' +
       '<div class="nm">' + esc(p.name) + (p.id === myId ? '（我）' : '') + '</div>' +
       '<div class="chips">💰 ' + p.chips + '</div>' +
       '<div>' + badges + '</div>' +
@@ -988,11 +1321,33 @@ function render() {
         .map(p => '<option value="' + p.id + '">' + esc(p.name) + '（' + p.chips + '）</option>').join('');
     if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
     $('btn-start').disabled = view.phase === 'playing';
+    const chipRow = (targetId, label) =>
+      '<div class="chip-row"><span class="who">' + label + '</span>' +
+      [100, 500, 1000].map(a => '<button class="secondary" data-adjust="' + a +
+        '" data-target="' + targetId + '">+' + a + '</button>').join('') +
+      [100, 500, 1000].map(a => '<button class="danger" data-adjust="' + (-a) +
+        '" data-target="' + targetId + '">-' + a + '</button>').join('') + '</div>';
+    $('chip-players').innerHTML =
+      chipRow('ALL', '👥 所有人') +
+      view.players.filter(p => p.connected).map(p =>
+        chipRow(p.id, (p.isBot ? '🤖 ' : '') + esc(p.name) + ' 💰' + p.chips)).join('');
+    $('chip-players').querySelectorAll('[data-adjust]').forEach(btn => {
+      btn.onclick = () => hostAdjustChips(btn.dataset.target, Number(btn.dataset.adjust));
+    });
+    const seated = view.players.filter(p => p.connected).length;
+    $('btn-add-bot').disabled = seated >= 6;
+    $('bot-count').textContent = '桌上 ' + seated + '/6 人（真人+人机）';
+    const bots = view.players.filter(p => p.isBot && !p.botRemoved);
+    $('bot-list').innerHTML = bots.length ? bots.map(p =>
+      '<div class="row" style="margin-top:6px"><span style="flex:1">🤖 ' + esc(p.name) +
+      ' · 💰 ' + p.chips + (p.chips === 0 ? ' ⚠️没筹码' : '') + '</span>' +
+      '<button class="danger" data-remove-bot="' + p.id + '" style="flex:none">移除</button></div>'
+    ).join('') : '<span class="small">还没有人机，点上面添加，先自己测试一局</span>';
+    $('bot-list').querySelectorAll('[data-remove-bot]').forEach(btn => {
+      btn.onclick = () => hostRemoveBot(btn.dataset.removeBot);
+    });
   }
-  // 战绩 + 日志
-  $('stats').innerHTML = view.players.map(p =>
-    esc(p.name) + '：胜 ' + p.wins + ' 局，净 ' + (p.chips - p.granted >= 0 ? '+' : '') +
-    (p.chips - p.granted)).join('　');
+  renderRecords();
   $('log-list').innerHTML = view.log.map(esc).join('<br>');
   $('log-list').scrollTop = $('log-list').scrollHeight;
 }
@@ -1135,6 +1490,67 @@ function renderActions() {
     else if (act === 'show') { revealAllLocal(); sendAction({ kind: 'show' }); }
   });
 }
+function fmtTime(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+function ledgerText(e) {
+  const t = fmtTime(e.ts);
+  if (e.kind === 'clear') return t + ' 🧹 房主清空记录，以当时筹码为新起点';
+  if (e.kind === 'settle') {
+    return t + ' 🏁 第' + e.handId + '局 ' + e.game + '结算：' +
+      e.details.map(d => d.name + ' ' + (d.delta >= 0 ? '+' : '') + d.delta).join('，');
+  }
+  const verb = e.kind === 'grant' ? '💰 发放' : '💸 扣除';
+  if (e.targetId === 'ALL') {
+    const capped = e.details.filter(d => d.actual < d.requested);
+    return t + ' ' + verb + ' 所有人每人 ' + e.amount +
+      (capped.length ? '（实际：' + e.details.map(d => d.name + ' ' + d.actual).join('，') + '）' : '');
+  }
+  const d = e.details[0];
+  return t + ' ' + verb + ' ' + d.name + ' ' + d.actual +
+    (d.actual < d.requested ? '（想扣 ' + d.requested + '，最多扣到 0）' : '') +
+    '，剩 ' + d.chipsAfter;
+}
+function sortedByNet(players) {
+  return players.slice().sort((a, b) =>
+    (b.chips - (b.granted || 0) + (b.deducted || 0)) -
+    (a.chips - (a.granted || 0) + (a.deducted || 0)));
+}
+function renderRecords() {
+  const rows = sortedByNet(view.players);
+  $('records-table').innerHTML =
+    '<table class="rec-table"><tr><th>玩家</th><th>当前</th><th>累计发放</th>' +
+    '<th>累计扣除</th><th>净输赢</th><th>胜/局</th></tr>' +
+    rows.map(p => {
+      const net = p.chips - (p.granted || 0) + (p.deducted || 0);
+      return '<tr><td>' + (p.isBot ? '🤖 ' : '') + esc(p.name) + '</td>' +
+        '<td>' + p.chips + '</td><td>' + (p.granted || 0) + '</td>' +
+        '<td>' + (p.deducted || 0) + '</td>' +
+        '<td class="' + (net > 0 ? 'pos' : net < 0 ? 'neg' : '') + '">' +
+        (net > 0 ? '+' : '') + net + '</td>' +
+        '<td>' + p.wins + '/' + (p.hands || 0) + '</td></tr>';
+    }).join('') + '</table>';
+  const ledger = view.ledger || [];
+  $('ledger-list').innerHTML = ledger.length
+    ? ledger.slice().reverse().map(e => '<div>' + esc(ledgerText(e)) + '</div>').join('')
+    : '<div class="small">还没有流水：房主发/扣筹码、每局结算都会记在这里</div>';
+  $('btn-clear-records').classList.toggle('hidden', !isHost);
+}
+function recordsSummaryText() {
+  const lines = ['📊 朋友棋牌战绩（房间 ' + view.roomCode + '，' +
+    new Date().toLocaleString('zh-CN') + '）',
+    '净输赢 = 当前筹码 − 累计发放 + 累计扣除'];
+  for (const p of sortedByNet(view.players)) {
+    const net = p.chips - (p.granted || 0) + (p.deducted || 0);
+    lines.push((p.isBot ? '🤖' : '') + p.name + '：当前 ' + p.chips +
+      '，发放 ' + (p.granted || 0) + '，扣除 ' + (p.deducted || 0) +
+      '，净输赢 ' + (net > 0 ? '+' : '') + net +
+      '，胜 ' + p.wins + '/' + (p.hands || 0) + ' 局');
+  }
+  return lines.join('\n');
+}
 function renderChat() {
   $('chat-list').innerHTML = chatMsgs.slice(-50)
     .map(m => '<div><b>' + esc(m.name) + '：</b>' + esc(m.text) + '</div>').join('');
@@ -1195,12 +1611,25 @@ $('sel-ante').onchange = e => {
   H.ante = Number(e.target.value); broadcast();
 };
 $('btn-start').onclick = () => { if (isHost) hostStartHand(); };
+$('btn-add-bot').onclick = () => { if (isHost) hostAddBot(); };
 $('btn-grant').onclick = () => {
   if (isHost) hostGrant($('sel-grant-target').value, $('inp-grant-amount').value);
 };
-document.querySelectorAll('[data-grant]').forEach(btn => {
-  btn.onclick = () => { if (isHost) hostGrant($('sel-grant-target').value, btn.dataset.grant); };
-});
+$('btn-deduct').onclick = () => {
+  if (isHost) hostDeduct($('sel-grant-target').value, $('inp-grant-amount').value);
+};
+$('btn-copy-records').onclick = async () => {
+  if (!view) return;
+  const text = recordsSummaryText();
+  try { await navigator.clipboard.writeText(text); toast('战绩已复制，发群里对账吧'); }
+  catch (e) { prompt('复制这份战绩：', text); }
+};
+$('btn-clear-records').onclick = () => {
+  if (!isHost) return;
+  if (view.phase === 'playing') return toast('牌局进行中不能清空记录，打完这局再清');
+  if (confirm('清空筹码记录？累计发放/扣除、胜场、流水都会清零，以大家当前筹码为新起点重新记。'))
+    hostClearRecords();
+};
 function sendChat(text) {
   text = String(text || '').trim();
   if (!text) return;
